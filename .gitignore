@@ -1,0 +1,54 @@
+# ===== STM32CubeMX =====
+# CubeMX 生成的工程辅助文件（可随时由 .ioc 重新生成）
+.mxproject
+
+# ===== Keil MDK-ARM =====
+# 编译输出目录
+Objects/
+Listings/
+DebugConfig/
+RTE/
+
+# 编译中间文件 / 输出
+*.o
+*.d
+*.crf
+*.dep
+*.axf
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.lnp
+*.sct
+*.htm
+*.iex
+*.lnk
+*.__i
+*._ia
+
+# 调试器 / 仿真相关
+*.uvguix.*
+*.uvoptx
+*.scvd
+JLinkLog.txt
+EventRecorderStub.scvd
+
+# 备份文件
+*.bak
+*_uvopt.bak
+*_uvproj.bak
+
+# ===== 通用 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
+*.swp
+
+# ===== 编辑器 / IDE =====
+.idea/
+.vs/
+.vscode/
