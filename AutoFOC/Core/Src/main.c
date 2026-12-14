@@ -20,12 +20,12 @@
 #include "main.h"
 #include "dma.h"
 #include "spi.h"
+#include "tim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "internal.h"
-#include "mt6701.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -91,12 +91,17 @@ int main(void)
   MX_GPIO_Init();
   MX_DMA_Init();
   MX_SPI1_Init();
+  MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   //=========================================
   // 初始化代码区域
   //=========================================
+  // 设备初始化
   mt6701_init(&mt6701, &hspi1, SPI1_CS_GPIO_Port, SPI1_CS_Pin); // 初始化mt6701
+  drv8313_init(&drv8313, &htim1, TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3);  // 初始化8313芯片
+  // 设备启动
   mt6701_start_dma(&mt6701);   // 启动mt6701
+  drv8313_start(&drv8313);    // 启动8313芯片
 
   /* USER CODE END 2 */
 
@@ -107,6 +112,12 @@ int main(void)
     //=========================================
     // While循环代码区域
     //=========================================
+    drv8313_set_duty(&drv8313, 0.2f, 0.0f, 0.0f); 
+    HAL_Delay(200); // U: 0°
+    drv8313_set_duty(&drv8313, 0.0f, 0.2f, 0.0f); 
+    HAL_Delay(200); // V: 120°
+    drv8313_set_duty(&drv8313, 0.0f, 0.0f, 0.2f); 
+    HAL_Delay(200); // W: 240°
 
 
     /* USER CODE END WHILE */
