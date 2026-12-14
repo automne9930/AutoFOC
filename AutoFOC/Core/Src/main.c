@@ -18,11 +18,14 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
+#include "spi.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "internal.h"
+#include "mt6701.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -86,7 +89,14 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
+  MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
+  //=========================================
+  // 初始化代码区域
+  //=========================================
+  mt6701_init(&mt6701, &hspi1, SPI1_CS_GPIO_Port, SPI1_CS_Pin); // 初始化mt6701
+  mt6701_start_dma(&mt6701);   // 启动mt6701
 
   /* USER CODE END 2 */
 
@@ -94,6 +104,11 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    //=========================================
+    // While循环代码区域
+    //=========================================
+
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
