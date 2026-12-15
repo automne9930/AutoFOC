@@ -31,9 +31,8 @@ typedef struct
     float    dt;            /**< 控制周期 (s)，8 kHz = 1.0f / 8000.0f */
     float    i_lpf_alpha;   /**< d/q 电流一阶低通滤波系数 (0~1) */
 
-    // 电流环PID参数
-    float   id_kp, id_ki, id_kd;
-    float   iq_kp, iq_ki, iq_kd;
+    // 电流环PID参数（d/q 轴共用）
+    float   i_kp, i_ki, i_kd;
 } foc_config_t;
 
 // FOC结构体
@@ -78,7 +77,7 @@ void  foc_init(foc_t *foc, const foc_config_t *cfg);
 void  foc_set_mode(foc_t *foc, foc_mode_t mode);
 void  foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v);
 void  foc_run(foc_t *foc);
-void  foc_voltage_ring(foc_t *foc, float target_uq);     // 电压环
-void  foc_current_ring(foc_t *foc, float target_iq);    // 电流环
+void  foc_voltage_ring(foc_t *foc, float target_uq);                    // 电压环
+void  foc_current_ring(foc_t *foc, float target_id, float target_iq);   // 电流环
 
 #endif /* __FOC_H */

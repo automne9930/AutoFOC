@@ -118,7 +118,7 @@ int main(void)
   foc_set_mode(&foc, FOC_MODE_CURRENT);     // 设定模式
 
   // VOFA设置
-  vofa_init(&vofa, &huart2, 6, 5);          // 启动 VOFA+ 串口波形调试
+  vofa_init(&vofa, &huart2, 8, 5);          // 启动 VOFA+ 串口波形调试
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -133,18 +133,21 @@ int main(void)
     {
       foc.tick = 0;
       foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
-      foc_voltage_ring(&foc, debug_target);                                     // 电压模式：给定 2.0 V
-      foc_current_ring(&foc, debug_target);                                     // 电流模式：给定 0.2 A
+      foc_voltage_ring(&foc, debug_target);                                     // 电压模式
+      foc_current_ring(&foc, 0.0f, debug_target);                               // 电流模式
       drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
     }
 
     // VOFA打印串口数据（每 5 ms 非阻塞 DMA 发送一次）
-    vofa_set_ch(&vofa, 0, foc.target_iq);     // I0: 目标 q 轴电流 (A)
+    vofa_set_ch(&vofa, 0, debug_target);      // I0: Debug目标值
     vofa_set_ch(&vofa, 1, foc.i_q);           // I1: 实测 q 轴电流 (A)
     vofa_set_ch(&vofa, 2, foc.i_d);           // I2: 实测 d 轴电流 (A)
     vofa_set_ch(&vofa, 3, foc.u_q);           // I3: q 轴输出电压 (V)
     vofa_set_ch(&vofa, 4, ina199.i_u);        // I4: U 相相电流 (A)
-    vofa_set_ch(&vofa, 5, mt6701.angle_rad);  // I5: 单圈机械角度 (rad)
+    vofa_set_ch(&vofa, 5, ina199.i_v);        // I5: V 相相电流 (A)
+    vofa_set_ch(&vofa, 6, ina199.i_w);        // I6: W 相相电流 (A)
+    vofa_set_ch(&vofa, 7, 0.0f);              // I7: 
+    vofa_set_ch(&vofa, 8, 0.0f);              // I8: 
     vofa_task(&vofa);
 
     /* USER CODE END WHILE */

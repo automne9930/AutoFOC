@@ -76,10 +76,10 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     foc->svpwm.d_w    = 0.0f;
     foc->svpwm.sector = 0;
 
-    // 电流环 PID 限幅为内切圆最大相电压 v_dc / sqrt(3)
+    // 电流环 PID 限幅为内切圆最大相电压 v_dc / sqrt(3)（d/q 轴共用同一套增益）
     float u_max = cfg->v_dc * FOC_INV_SQRT3;
-    pid_init(&foc->pid_id, cfg->id_kp, cfg->id_ki, cfg->id_kd, -u_max, u_max);
-    pid_init(&foc->pid_iq, cfg->iq_kp, cfg->iq_ki, cfg->iq_kd, -u_max, u_max);
+    pid_init(&foc->pid_id, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
+    pid_init(&foc->pid_iq, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
 }
 
 // 切换 FOC 模式（清空 PID 历史积分，防止切换瞬间突跳）
@@ -162,11 +162,11 @@ void foc_voltage_ring(foc_t *foc, float target_uq)
 }
 
 // FOC电流环（单位：A），仅在 FOC_MODE_CURRENT 模式下运行
-void foc_current_ring(foc_t *foc, float target_iq)
+void foc_current_ring(foc_t *foc, float target_id, float target_iq)
 {
     if (foc->mode != FOC_MODE_CURRENT) return;
 
-    foc->target_id = 0.0f;
+    foc->target_id = target_id;
     foc->target_iq = target_iq;
     foc_run(foc);
 }
