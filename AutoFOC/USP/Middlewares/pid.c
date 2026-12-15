@@ -22,6 +22,9 @@ void pid_init(pid_t *pid, float kp, float ki, float kd, float out_min, float out
     pid->out_min  = out_min;
     pid->out_max  = out_max;
     pid->integral = 0.0f;
+    pid->current  = 0.0f;
+    pid->target   = 0.0f;
+    pid->error    = 0.0f;
     pid->last_error = 0.0f;
     pid->out      = 0.0f;
 }
@@ -37,9 +40,10 @@ void pid_set_gains(pid_t *pid, float kp, float ki, float kd)
 /* 清除历史积分与微分状态（切换模式或停机重启时调用，防止瞬间冲量） */
 void pid_reset(pid_t *pid)
 {
-    pid->integral = 0.0f;
+    pid->integral   = 0.0f;
+    pid->error      = 0.0f;
     pid->last_error = 0.0f;
-    pid->out      = 0.0f;
+    pid->out        = 0.0f;
 }
 
 // pid计算函数
@@ -47,6 +51,11 @@ float pid_calc(pid_t *pid, float target, float current, float dt)
 {
     // 误差项为【目标值-当前值】
     float error = target - current;
+
+    // 将数据录入结构体
+    pid->current    = current;
+    pid->target     = target;
+    pid->error      = error;    
 
     // 1、比例项：P = kp * error
     float P = pid->kp * error;

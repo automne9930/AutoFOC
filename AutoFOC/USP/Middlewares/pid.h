@@ -24,7 +24,10 @@ typedef struct
     float out_max;
 
     /* 内部状态（便于Debug使用） */
+    float current;
+    float target;
     float integral;
+    float error;
     float last_error;
     float out;
 } pid_t;

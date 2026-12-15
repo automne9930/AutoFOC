@@ -113,7 +113,7 @@ int main(void)
 
   // FOC设置
   foc_init(&foc, &foc_cfg);                 // FOC初始化
-  foc_set_mode(&foc, FOC_MODE_VOLTAGE);     // 设定模式：当前为电压模式
+  foc_set_mode(&foc, FOC_MODE_CURRENT);     // 设定模式
   /* USER CODE END 2 */
 
   /* Infinite loop */

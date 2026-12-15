@@ -21,12 +21,12 @@ foc_t foc;          // FOC 运行时结构体
 const foc_config_t foc_cfg = {
     .zero_angle_rad = 3.73025799f,  // 指向 U 相时的磁编码器机械角度 (rad)
     .pole_pairs     = 7,            // 电机极对数
-    .sensor_dir     = 1,            // 编码器极性：+1 或 -1（实测若抖动/锁死改 -1）
+    .sensor_dir     = 1,            // 编码器极性：+1 或 -1
     .v_dc           = 12.0f,        // 母线直流电压 (V)
     .dt             = 1,            // 主循环控制周期 (ms)
-    .i_lpf_alpha    = 0.2f,         // d/q 电流一阶低通滤波系数
+    .i_lpf_alpha    = 0.9f,         // d/q 电流一阶低通滤波系数（0~1，越接近1则滤波效果越微弱）
 
     // d-q电流环参数
-    .id_kp = 1.0f,  .id_ki = 200.0f,  .id_kd = 0.0f,
-    .iq_kp = 1.0f,  .iq_ki = 200.0f,  .iq_kd = 0.0f,
+    .id_kp = 1.0f,  .id_ki = 30.0f,  .id_kd = 0.0f,
+    .iq_kp = 1.0f,  .iq_ki = 30.0f,  .iq_kd = 0.0f,
 };
