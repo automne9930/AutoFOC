@@ -21,3 +21,12 @@ void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi)
 {
     if (hspi == mt6701.hspi) mt6701_dma_error_handler(&mt6701);
 }
+
+// ADC配置（INA199）----------------------------------------------------------
+void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
+{
+    if (hadc == ina199.hadc_u)
+    {
+        ina199_adc_cplt_handler(&ina199);
+    }
+}

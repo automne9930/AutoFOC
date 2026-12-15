@@ -11,6 +11,7 @@
 // inlcude------------------------------------------------------------------
 #include "mt6701.h"
 #include "drv8313.h"
+#include "ina199.h"
 
 // Service_Communication.cpp：通讯配置----------------------------------------
 
@@ -19,3 +20,4 @@
 
 extern mt6701_t mt6701;    // 磁编码器
 extern drv8313_t drv8313;  // UVW三相电流占空比输出 
+extern ina199_t ina199;    // 三相电流采样

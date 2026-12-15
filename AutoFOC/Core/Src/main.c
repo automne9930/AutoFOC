@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "dma.h"
 #include "spi.h"
 #include "tim.h"
@@ -92,6 +93,8 @@ int main(void)
   MX_DMA_Init();
   MX_SPI1_Init();
   MX_TIM1_Init();
+  MX_ADC1_Init();
+  MX_ADC2_Init();
   /* USER CODE BEGIN 2 */
   //=========================================
   // 初始化代码区域
@@ -99,9 +102,12 @@ int main(void)
   // 设备初始化
   mt6701_init(&mt6701, &hspi1, SPI1_CS_GPIO_Port, SPI1_CS_Pin); // 初始化mt6701
   drv8313_init(&drv8313, &htim1, TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3);  // 初始化8313芯片
+  ina199_init(&ina199, &hadc1, &hadc2);   // 初始化ina199
   // 设备启动
   mt6701_start_dma(&mt6701);   // 启动mt6701
   drv8313_start(&drv8313);    // 启动8313芯片
+  ina199_start(&ina199);      // 启动ina199电流采样
+  while (!ina199_is_calibrated(&ina199)) { } // 在初始化的时间内，电流只会输出0，借此进行ina199的零点校准
 
   /* USER CODE END 2 */
 
@@ -113,11 +119,7 @@ int main(void)
     // While循环代码区域
     //=========================================
     drv8313_set_duty(&drv8313, 0.2f, 0.0f, 0.0f); 
-    HAL_Delay(200); // U: 0°
-    drv8313_set_duty(&drv8313, 0.0f, 0.2f, 0.0f); 
-    HAL_Delay(200); // V: 120°
-    drv8313_set_duty(&drv8313, 0.0f, 0.0f, 0.2f); 
-    HAL_Delay(200); // W: 240°
+    HAL_Delay(2000); // U: 0°
 
 
     /* USER CODE END WHILE */
@@ -135,6 +137,7 @@ void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -161,6 +164,12 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
   if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ADC;
+  PeriphClkInit.AdcClockSelection = RCC_ADCPCLK2_DIV6;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
     Error_Handler();
   }
