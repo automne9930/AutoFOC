@@ -40,9 +40,9 @@ foc_config_t foc_cfg = {
 
     // 速度环参数（输出目标 iq）
     .spd_kp = 0.025f,
-    .spd_ki = 0.01f,
+    .spd_ki = 0.1f,
     .spd_kd = 0.0f,
-    .max_speed = 60.0f,                  // 最大限幅角速度(rad/s)
+    .max_speed = 200.0f,                 // 最大限幅角速度(rad/s)
     // 位置环参数（输出目标 iq）
     .pos_kp = 2.0f,
     .pos_ki = 0.0f,
