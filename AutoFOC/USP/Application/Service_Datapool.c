@@ -20,12 +20,12 @@ vofa_t vofa;        // VOFA+ JustFloat 串口调试器
 
 // 电机与 FOC 参数------------------------------------------------------------
 const foc_config_t foc_cfg = {
-    .zero_angle_rad = 3.73025799f,  // 指向 U 相时的磁编码器机械角度 (rad)
-    .pole_pairs     = 7,            // 电机极对数
-    .sensor_dir     = 1,            // 编码器极性：+1 或 -1
-    .v_dc           = 12.0f,            // 母线直流电压 (V)
-    .dt             = 1.0f / 8000.0f,   // 8 kHz 控制周期 (s)
-    .i_lpf_alpha    = 0.8f,             // d/q 电流一阶低通滤波系数
+    .zero_angle_rad  = 3.73025799f,      // 指向 U 相时的磁编码器机械角度 (rad)
+    .pole_pairs      = 7,                // 电机极对数
+    .sensor_dir      = 1,                // 编码器极性：+1 或 -1
+    .v_dc            = 12.0f,            // 母线直流电压 (V)
+    .dt              = 1.0f / 8000.0f,   // 8 kHz 控制周期 (s)
+    .speed_div       = 8,                // 差分测速的分频数
 
     // d-q电流环参数
     .i_kp = 4.0f,  .i_ki = 550.0f,  .i_kd = 0.0f,

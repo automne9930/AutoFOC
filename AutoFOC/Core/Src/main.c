@@ -115,7 +115,7 @@ int main(void)
 
   // FOC设置
   foc_init(&foc, &foc_cfg);                 // FOC初始化
-  foc_set_mode(&foc, FOC_MODE_CURRENT);     // 设定模式
+  foc_set_mode(&foc, FOC_MODE_VOLTAGE);     // 设定模式
 
   // VOFA设置
   vofa_init(&vofa, &huart2, 8, 5);          // 启动 VOFA+ 串口波形调试
@@ -146,7 +146,7 @@ int main(void)
     vofa_set_ch(&vofa, 4, ina199.i_u);        // I4: U 相相电流 (A)
     vofa_set_ch(&vofa, 5, ina199.i_v);        // I5: V 相相电流 (A)
     vofa_set_ch(&vofa, 6, ina199.i_w);        // I6: W 相相电流 (A)
-    vofa_set_ch(&vofa, 7, 0.0f);              // I7: 
+    vofa_set_ch(&vofa, 7, foc.speed_rad);     // I7: 电机转速（rad/s）
     vofa_set_ch(&vofa, 8, 0.0f);              // I8: 
     vofa_task(&vofa);
 

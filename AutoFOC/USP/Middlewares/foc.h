@@ -27,9 +27,9 @@ typedef struct
     float    zero_angle_rad; /**< U 相零点机械角度 (rad) */
     uint8_t  pole_pairs;     /**< 极对数 */
     int8_t   sensor_dir;     /**< 编码器极性：+1 或 -1 */
-    float    v_dc;          /**< 母线电压 (V) */
-    float    dt;            /**< 控制周期 (s)，8 kHz = 1.0f / 8000.0f */
-    float    i_lpf_alpha;   /**< d/q 电流一阶低通滤波系数 (0~1) */
+    float    v_dc;           /**< 母线电压 (V) */
+    float    dt;             /**< 控制周期 (s)，8 kHz = 1.0f / 8000.0f */
+    uint16_t speed_div;      /**< 测速分频系数（如 8 表示 8 kHz / 8 = 1 kHz 测速） */
 
     // 电流环PID参数（d/q 轴共用）
     float   i_kp, i_ki, i_kd;
@@ -57,6 +57,13 @@ typedef struct
     /* 传感器数据 */
     float        mech_angle;/**< 当前机械角度 (rad) */
     float        i_u, i_v;  /**< 当前 U/V 相电流 (A) */
+
+    /* FOC差分测速 */
+    float        last_mech_angle;
+    uint16_t     speed_div_cnt;
+    uint8_t      speed_inited;
+    float        speed_rad; /**< 机械角速度 (rad/s)，正方向与 +iq 一致 */
+    float        speed_rpm; /**< 电机转速 (RPM) */
 
     /* FOC实际数据 */
     float        theta_e;   /**< 电角度 (rad) */

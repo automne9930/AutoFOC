@@ -6,7 +6,11 @@
 #include <math.h>
 
 /* 常量定义 ------------------------------------------------------------------*/
-#define FOC_INV_SQRT3  0.57735026919f  /* 1 / sqrt(3) */
+#define FOC_INV_SQRT3    0.57735026919f  // 1 / sqrt(3) 
+#define FOC_PI           3.14159265359f
+#define FOC_TWO_PI       6.28318530718f
+#define FOC_RADS_TO_RPM  9.54929658551f  // rad/s → rpm的转换系数
+#define FOC_LPF_ALPHA    0.8f            // 一阶低通滤波系数 
 
 /* 内部函数 ------------------------------------------------------------------*/
 // 一阶低通滤波器
@@ -70,6 +74,12 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     foc->u_alpha   = 0.0f;
     foc->u_beta    = 0.0f;
 
+    foc->speed_rad = 0.0f;
+    foc->speed_rpm = 0.0f;
+    foc->last_mech_angle = 0.0f;
+    foc->speed_div_cnt   = 0;
+    foc->speed_inited    = 0;
+
     foc->svpwm.v_dc   = cfg->v_dc;
     foc->svpwm.d_u    = 0.0f;
     foc->svpwm.d_v    = 0.0f;
@@ -93,12 +103,44 @@ void foc_set_mode(foc_t *foc, foc_mode_t mode)
     }
 }
 
-// 更新传感器输入数据（机械角度与 U/V 相电流）
+// 更新传感器输入数据（机械角度与 U/V 相电流），并按分频周期执行角度差分测速
 void foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v)
 {
+    // 更新传感器数据
     foc->mech_angle = mech_angle_rad;
     foc->i_u        = i_u;
     foc->i_v        = i_v;
+
+    // 通过角度差分测量电机角速度
+    if (!foc->speed_inited)     // 首次上电只记录初始角度，避免产生首帧速度尖峰
+    {
+        foc->last_mech_angle = mech_angle_rad;
+        foc->speed_div_cnt   = 0;
+        foc->speed_inited    = 1;
+        return;
+    }
+    // 默认分频数为1
+    uint16_t div = 1;
+    if (foc->cfg.speed_div > 0) div = foc->cfg.speed_div;   
+
+    // 分频测速
+    foc->speed_div_cnt++;
+    if (foc->speed_div_cnt >= div)
+    {
+        foc->speed_div_cnt = 0;
+
+        // 角度差分并处理 0 / 2π 跨零点跳变
+        float diff = mech_angle_rad - foc->last_mech_angle;
+        if (diff > FOC_PI)       diff -= FOC_TWO_PI;
+        else if (diff < -FOC_PI) diff += FOC_TWO_PI;
+        foc->last_mech_angle = mech_angle_rad;
+
+        // 换算角速度 (rad/s) 与 RPM，并乘以 sensor_dir 保持正方向与 +iq 一致
+        float dt_spd  = foc->cfg.dt * (float)div;
+        float raw_spd = (float)foc->cfg.sensor_dir * diff / dt_spd;
+        foc->speed_rad = lpf(raw_spd, foc->speed_rad, FOC_LPF_ALPHA);
+        foc->speed_rpm = foc->speed_rad * FOC_RADS_TO_RPM;
+    }
 }
 
 // FOC 主运行函数：使用结构体中已更新的机械角度与 U/V 相电流，解算三相占空比存入 foc->svpwm
@@ -116,8 +158,8 @@ void foc_run(foc_t *foc)
     park(foc->i_alpha, foc->i_beta, sin_e, cos_e, &id_raw, &iq_raw);
 
     // 【对电流进行LPF一阶低通滤波】
-    foc->i_d = lpf(id_raw, foc->i_d, foc->cfg.i_lpf_alpha);
-    foc->i_q = lpf(iq_raw, foc->i_q, foc->cfg.i_lpf_alpha);
+    foc->i_d = lpf(id_raw, foc->i_d, FOC_LPF_ALPHA);
+    foc->i_q = lpf(iq_raw, foc->i_q, FOC_LPF_ALPHA);
 
     // 3. 按当前模式计算旋转坐标系电压 (u_d, u_q)
     switch (foc->mode)
