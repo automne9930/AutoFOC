@@ -19,6 +19,14 @@ static inline float lpf(float in, float last, float alpha)
     return alpha * in + (1.0f - alpha) * last;
 }
 
+// 裁切上下限幅
+static inline float clip(float val, float min, float max)
+{
+    if (val < min) return min;
+    if (val > max) return max;
+    return val;
+}
+
 /* 坐标变换实现 --------------------------------------------------------------*/
 // Clarke 变换：(i_u, i_v) -> (i_alpha, i_beta)
 void clarke(float i_u, float i_v, float *i_alpha, float *i_beta)
@@ -56,15 +64,17 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     foc->cfg       = *cfg;
     foc->mode      = FOC_DISABLE;
     foc->tick      = 0;
-    foc->target_uq = 0.0f;
-    foc->target_id = 0.0f;
-    foc->target_iq = 0.0f;
+    foc->target_uq     = 0.0f;
+    foc->target_id     = 0.0f;
+    foc->target_iq     = 0.0f;
+    foc->target_torque = 0.0f;
 
     foc->mech_angle = 0.0f;
     foc->i_u        = 0.0f;
     foc->i_v        = 0.0f;
 
     foc->theta_e   = 0.0f;
+    foc->torque    = 0.0f;
     foc->i_alpha   = 0.0f;
     foc->i_beta    = 0.0f;
     foc->i_d       = 0.0f;
@@ -158,8 +168,9 @@ void foc_run(foc_t *foc)
     park(foc->i_alpha, foc->i_beta, sin_e, cos_e, &id_raw, &iq_raw);
 
     // 【对电流进行LPF一阶低通滤波】
-    foc->i_d = lpf(id_raw, foc->i_d, FOC_LPF_ALPHA);
-    foc->i_q = lpf(iq_raw, foc->i_q, FOC_LPF_ALPHA);
+    foc->i_d    = lpf(id_raw, foc->i_d, FOC_LPF_ALPHA);
+    foc->i_q    = lpf(iq_raw, foc->i_q, FOC_LPF_ALPHA);
+    foc->torque = foc->cfg.kt * foc->i_q;       // 估算当前力矩(N·m)
 
     // 3. 按当前模式计算旋转坐标系电压 (u_d, u_q)
     switch (foc->mode)
@@ -170,8 +181,9 @@ void foc_run(foc_t *foc)
             foc->u_q = foc->target_uq;
             break;
 
-        // [2]电流环模式：输入foc中存储的id、iq目标值进行闭环
+        // [2]闭环模式：输入foc中存储的id、iq目标值进行闭环
         case FOC_MODE_CURRENT:
+        case FOC_MODE_TORQUE:
             foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, foc->cfg.dt);
             foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, foc->cfg.dt);
             break;
@@ -197,18 +209,31 @@ void foc_run(foc_t *foc)
 // FOC电压环（单位：V），仅在 FOC_MODE_VOLTAGE 模式下运行
 void foc_voltage_ring(foc_t *foc, float target_uq)
 {
-    if (foc->mode != FOC_MODE_VOLTAGE) return;
+    if (foc->mode != FOC_MODE_VOLTAGE) return;      // 非电压模式下不运行该函数
 
-    foc->target_uq = target_uq;
+    float u_max    = foc->cfg.v_dc * FOC_INV_SQRT3; // 计算上下限电压Umax
+    foc->target_uq = clip(target_uq, -u_max, u_max);
     foc_run(foc);
 }
 
 // FOC电流环（单位：A），仅在 FOC_MODE_CURRENT 模式下运行
 void foc_current_ring(foc_t *foc, float target_id, float target_iq)
 {
-    if (foc->mode != FOC_MODE_CURRENT) return;
-
-    foc->target_id = target_id;
-    foc->target_iq = target_iq;
+    if (foc->mode != FOC_MODE_CURRENT) return;      // 非电流模式下不运行该函数
+    foc->target_id = clip(target_id, -foc->cfg.max_current, foc->cfg.max_current);
+    foc->target_iq = clip(target_iq, -foc->cfg.max_current, foc->cfg.max_current);
     foc_run(foc);
 }
+
+// FOC力矩环（单位：N·m），仅在 FOC_MODE_TORQUE 模式下运行
+void foc_torque_ring(foc_t *foc, float target_torque)
+{
+    if (foc->mode != FOC_MODE_TORQUE) return;       // 非力矩模式下不运行该函数
+    foc->target_torque = target_torque;
+
+    float iq_ref       = target_torque / foc->cfg.kt;   // 利用力矩常数转换为所需要的电流
+    foc->target_id     = 0.0f;
+    foc->target_iq     = clip(iq_ref, -foc->cfg.max_current, foc->cfg.max_current);
+    foc_run(foc);
+}
+

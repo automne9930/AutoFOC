@@ -16,7 +16,8 @@ typedef enum
 {
     FOC_DISABLE = 0,       // 失能模式：三相输出 0
     FOC_MODE_VOLTAGE = 1,  // 电压开环：给定 target_uq (V)，验证零点/方向用
-    FOC_MODE_CURRENT = 2,  // 电流闭环：id 目标为 0，给定 target_iq (A)
+    FOC_MODE_CURRENT = 2,  // 电流闭环：给定 target_id / target_iq (A)
+    FOC_MODE_TORQUE  = 3,  // 力矩闭环：给定 target_torque (N·m)，内部换算为 target_iq
     // FOC_MODE_SPEED,     // 后续扩展：速度环
     // FOC_MODE_POSITION   // 后续扩展：位置环
 } foc_mode_t;
@@ -26,13 +27,15 @@ typedef struct
 {
     float    zero_angle_rad; /**< U 相零点机械角度 (rad) */
     uint8_t  pole_pairs;     /**< 极对数 */
+    float    kt;             /**< 转矩常数 (N·m/A) */
     int8_t   sensor_dir;     /**< 编码器极性：+1 或 -1 */
     float    v_dc;           /**< 母线电压 (V) */
     float    dt;             /**< 控制周期 (s)，8 kHz = 1.0f / 8000.0f */
     uint16_t speed_div;      /**< 测速分频系数（如 8 表示 8 kHz / 8 = 1 kHz 测速） */
 
     // 电流环PID参数（d/q 轴共用）
-    float   i_kp, i_ki, i_kd;
+    float    i_kp, i_ki, i_kd;
+    float    max_current;    /**< 最大允许相电流上限 (A)，受 INA199 ±1.65A 量程约束建议 ≤1.5A */
 } foc_config_t;
 
 // FOC结构体
@@ -43,9 +46,10 @@ typedef struct
     volatile uint8_t tick;      /**< 8 kHz 节拍标志位（由 ADC 中断置 1，主循环清 0） */
 
     /* 目标值 */
-    float        target_uq; /**< VOLTAGE 模式目标电压 (V) */
-    float        target_id; /**< CURRENT 模式目标 d 轴电流 (A) */
-    float        target_iq; /**< CURRENT 模式目标 q 轴电流 (A) */
+    float        target_uq;     /**< VOLTAGE 模式目标电压 (V) */
+    float        target_id;     /**< CURRENT 模式目标 d 轴电流 (A) */
+    float        target_iq;     /**< CURRENT 模式目标 q 轴电流 (A) */
+    float        target_torque; /**< TORQUE 模式目标力矩 (N·m) */
 
     /* 电流环 PID */
     pid_t        pid_id;
@@ -67,6 +71,7 @@ typedef struct
 
     /* FOC实际数据 */
     float        theta_e;   /**< 电角度 (rad) */
+    float        torque;    /**< 实时估算电磁力矩 (N·m) = kt * i_q */
     float        i_alpha, i_beta;
     float        i_d, i_q;
     float        u_d, u_q;
@@ -86,5 +91,6 @@ void  foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v);
 void  foc_run(foc_t *foc);
 void  foc_voltage_ring(foc_t *foc, float target_uq);                    // 电压环
 void  foc_current_ring(foc_t *foc, float target_id, float target_iq);   // 电流环
+void  foc_torque_ring(foc_t *foc, float target_torque);                 // 力矩环
 
 #endif /* __FOC_H */

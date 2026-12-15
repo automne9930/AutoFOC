@@ -135,6 +135,7 @@ int main(void)
       foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
       foc_voltage_ring(&foc, debug_target);                                     // 电压模式
       foc_current_ring(&foc, 0.0f, debug_target);                               // 电流模式
+      foc_torque_ring(&foc, debug_target);                                      // 力矩模式
       drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
     }
 
@@ -146,8 +147,7 @@ int main(void)
     vofa_set_ch(&vofa, 4, ina199.i_u);        // I4: U 相相电流 (A)
     vofa_set_ch(&vofa, 5, ina199.i_v);        // I5: V 相相电流 (A)
     vofa_set_ch(&vofa, 6, ina199.i_w);        // I6: W 相相电流 (A)
-    vofa_set_ch(&vofa, 7, foc.speed_rad);     // I7: 电机转速（rad/s）
-    vofa_set_ch(&vofa, 8, 0.0f);              // I8: 
+    vofa_set_ch(&vofa, 7, foc.torque);        // I7: 电机力矩 
     vofa_task(&vofa);
 
     /* USER CODE END WHILE */
