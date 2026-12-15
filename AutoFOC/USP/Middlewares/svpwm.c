@@ -48,7 +48,6 @@ static const float cos_tab[7] = {
 static const uint8_t k_to_sector[8] = {4, 6, 5, 5, 3, 1, 2, 2};
 
 /* 函数实现 ------------------------------------------------------------------*/
-
 // SVPWM计算函数（输入uα、uβ（单位:V）、以及母线电压vdc，并输出U、V、W三相占空比）
 void svpwm_calc(float u_alpha, float u_beta, float v_dc, svpwm_t *out)
 {
