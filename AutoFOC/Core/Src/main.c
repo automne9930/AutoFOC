@@ -97,35 +97,37 @@ int main(void)
   MX_ADC1_Init();
   MX_ADC2_Init();
   /* USER CODE BEGIN 2 */
-  //=========================================
+  //==================================================================================
   // 初始化代码区域
-  //=========================================
+  //==================================================================================
   // 设备初始化
   mt6701_init(&mt6701, &hspi1, SPI1_CS_GPIO_Port, SPI1_CS_Pin); // 初始化mt6701
   drv8313_init(&drv8313, &htim1, TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3);  // 初始化8313芯片
   ina199_init(&ina199, &hadc1, &hadc2);   // 初始化ina199
+
   // 设备启动
   mt6701_start_dma(&mt6701);   // 启动mt6701
-  drv8313_start(&drv8313);    // 启动8313芯片
-  ina199_start(&ina199);      // 启动ina199电流采样
+  drv8313_start(&drv8313);     // 启动8313芯片
+  ina199_start(&ina199);       // 启动ina199电流采样
   while (!ina199_is_calibrated(&ina199)) { } // 在初始化的时间内，电流只会输出0，借此进行ina199的零点校准
 
-  float theta = 0.0f;
+  // FOC设置
+  foc_init(&foc, &foc_cfg);                 // FOC初始化
+  foc_set_mode(&foc, FOC_MODE_VOLTAGE);     // 设定模式：当前为电压模式
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    HAL_Delay(1); // 1ms
-    //=========================================
+    HAL_Delay(foc.cfg.dt);  // 延时使用FOC的控制周期
+    //==================================================================================
     // While循环代码区域
-    //=========================================
-    theta += 0.02;
-    svpwm_calc(2.0f * cosf(theta), 2.0f * sinf(theta), DC_voltage,&svpwm_info); // 计算SVPWM（输入uα/uβ，输出UVW三相占空比）
-    drv8313_set_duty(&drv8313, svpwm_info.d_u, svpwm_info.d_v, svpwm_info.d_w); // 驱动芯片输入UVW占空比
-
-
+    //==================================================================================
+    foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
+    foc_voltage_ring(&foc, 2.0f);                                             // 电压模式：给定 2.0 V
+    foc_current_ring(&foc, 0.2f);                                             // 电流模式：给定 0.2 A
+    drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

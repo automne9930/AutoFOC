@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 /* 类型定义 ------------------------------------------------------------------*/
+// FOC模式
 typedef enum
 {
     FOC_DISABLE = 0,       // 失能模式：三相输出 0
@@ -20,22 +21,22 @@ typedef enum
     // FOC_MODE_POSITION   // 后续扩展：位置环
 } foc_mode_t;
 
-/* 静态参数包（在 Service_Datapool.c 中集中配置） */
+// FOC静态参数
 typedef struct
 {
-    float   zero_angle_rad; /**< U 相零点机械角度 (rad) */
-    uint8_t pole_pairs;     /**< 极对数 */
-    int8_t  sensor_dir;     /**< 编码器极性：+1 或 -1 */
-    float   v_dc;           /**< 母线电压 (V) */
-    float   dt;             /**< 电流环执行周期 (s)，8 kHz = 0.000125f */
-    float   i_lpf_alpha;    /**< d/q 电流一阶低通滤波系数 (0~1) */
+    float    zero_angle_rad; /**< U 相零点机械角度 (rad) */
+    uint8_t  pole_pairs;     /**< 极对数 */
+    int8_t   sensor_dir;     /**< 编码器极性：+1 或 -1 */
+    float    v_dc;          /**< 母线电压 (V) */
+    uint32_t dt;            /**< 控制周期 (ms) */
+    float    i_lpf_alpha;   /**< d/q 电流一阶低通滤波系数 (0~1) */
 
     // 电流环PID参数
     float   id_kp, id_ki, id_kd;
     float   iq_kp, iq_ki, iq_kd;
 } foc_config_t;
 
-/* FOC 运行时结构体 */
+// FOC结构体
 typedef struct
 {
     foc_config_t cfg;       /**< 电机与 PID 配置参数 */
@@ -57,7 +58,7 @@ typedef struct
     float        mech_angle;/**< 当前机械角度 (rad) */
     float        i_u, i_v;  /**< 当前 U/V 相电流 (A) */
 
-    /* FOC过程量 */
+    /* FOC实际数据 */
     float        theta_e;   /**< 电角度 (rad) */
     float        i_alpha, i_beta;
     float        i_d, i_q;
@@ -76,7 +77,7 @@ void  foc_init(foc_t *foc, const foc_config_t *cfg);
 void  foc_set_mode(foc_t *foc, foc_mode_t mode);
 void  foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v);
 void  foc_run(foc_t *foc);
-void  foc_voltage_ring(foc_t *foc, float target_u);
-void  foc_current_ring(foc_t *foc, float target_iq);
+void  foc_voltage_ring(foc_t *foc, float target_u);     // 电压环
+void  foc_current_ring(foc_t *foc, float target_iq);    // 电流环
 
 #endif /* __FOC_H */

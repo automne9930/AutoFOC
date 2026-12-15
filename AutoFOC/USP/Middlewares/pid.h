@@ -33,6 +33,6 @@ typedef struct
 void  pid_init(pid_t *pid, float kp, float ki, float kd, float out_min, float out_max);
 void  pid_set_gains(pid_t *pid, float kp, float ki, float kd);
 void  pid_reset(pid_t *pid);
-float pid_calc(pid_t *pid, float target, float current, float dt)
+float pid_calc(pid_t *pid, float target, float current, float dt);
 
 #endif /* __PID_H */

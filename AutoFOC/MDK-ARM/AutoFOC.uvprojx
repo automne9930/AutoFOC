@@ -1024,6 +1024,26 @@
               <FileType>5</FileType>
               <FilePath>..\USP\Middlewares\svpwm.h</FilePath>
             </File>
+            <File>
+              <FileName>foc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\USP\Middlewares\foc.c</FilePath>
+            </File>
+            <File>
+              <FileName>foc.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\USP\Middlewares\foc.h</FilePath>
+            </File>
+            <File>
+              <FileName>pid.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\USP\Middlewares\pid.c</FilePath>
+            </File>
+            <File>
+              <FileName>pid.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\USP\Middlewares\pid.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

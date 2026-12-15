@@ -52,7 +52,7 @@ float pid_calc(pid_t *pid, float target, float current, float dt)
     float P = pid->kp * error;
 
     // 2、积分项：I = ∫ki * error * dt
-    pid->integral = clip_val(pid->integral + pid->ki * error * dt, pid->out_min, pid->out_max); // 自带积分饱和（和输出限幅的限幅值一致）
+    pid->integral = clip(pid->integral + pid->ki * error * dt, pid->out_min, pid->out_max); // 自带积分饱和（和输出限幅的限幅值一致）
     float I = pid->integral;
 
     // 3、微分项：D = kd * error / dt
@@ -63,6 +63,6 @@ float pid_calc(pid_t *pid, float target, float current, float dt)
     pid->last_error = error;
 
     // 5、总PID输出+限幅
-    pid->out = clip_val(P + I + D, pid->out_min, pid->out_max);
+    pid->out = clip(P + I + D, pid->out_min, pid->out_max);
     return pid->out;
 }

@@ -40,7 +40,9 @@ void inv_park(float u_d, float u_q, float sin_e, float cos_e, float *u_alpha, fl
 // 机械角度 -> 电角度
 float mech2elec(const foc_t *foc, float mech_angle_rad)
 {
-    return (float)foc->cfg.sensor_dir * (mech_angle_rad - foc->cfg.zero_angle_rad) * (float)foc->cfg.pole_pairs;
+    // 电角度 =（机械角度-机械零点）*极对数
+    float elec_angle_rad = foc->cfg.sensor_dir * (mech_angle_rad - foc->cfg.zero_angle_rad) * (float)foc->cfg.pole_pairs; 
+    return elec_angle_rad;
 }
 
 /* FOC 主业务实现 ------------------------------------------------------------*/
@@ -127,9 +129,12 @@ void foc_run(foc_t *foc)
 
         // [2]电流环模式：输入foc中存储的id、iq目标值进行闭环
         case FOC_MODE_CURRENT:
-            foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, foc->cfg.dt);
-            foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, foc->cfg.dt);
+        {
+            float dt_s = (float)foc->cfg.dt * 0.001f;   // 将ms切换为s
+            foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, dt_s);
+            foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, dt_s);
             break;
+        }
 
         // [3]FOC失能模式：无输出
         case FOC_DISABLE:
