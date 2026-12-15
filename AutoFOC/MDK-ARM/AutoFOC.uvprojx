@@ -1013,6 +1013,18 @@
         </Group>
         <Group>
           <GroupName>USP/Middlewares</GroupName>
+          <Files>
+            <File>
+              <FileName>svpwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\USP\Middlewares\svpwm.c</FilePath>
+            </File>
+            <File>
+              <FileName>svpwm.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\USP\Middlewares\svpwm.h</FilePath>
+            </File>
+          </Files>
         </Group>
         <Group>
           <GroupName>USP/Drivers</GroupName>

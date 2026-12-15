@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "internal.h"
+#include "math.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -109,17 +110,20 @@ int main(void)
   ina199_start(&ina199);      // 启动ina199电流采样
   while (!ina199_is_calibrated(&ina199)) { } // 在初始化的时间内，电流只会输出0，借此进行ina199的零点校准
 
+  float theta = 0.0f;
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    HAL_Delay(1); // 1ms
     //=========================================
     // While循环代码区域
     //=========================================
-    drv8313_set_duty(&drv8313, 0.2f, 0.0f, 0.0f); 
-    HAL_Delay(2000); // U: 0°
+    theta += 0.02;
+    svpwm_calc(2.0f * cosf(theta), 2.0f * sinf(theta), DC_voltage,&svpwm_info); // 计算SVPWM（输入uα/uβ，输出UVW三相占空比）
+    drv8313_set_duty(&drv8313, svpwm_info.d_u, svpwm_info.d_v, svpwm_info.d_w); // 驱动芯片输入UVW占空比
 
 
     /* USER CODE END WHILE */
