@@ -78,7 +78,7 @@ void  foc_init(foc_t *foc, const foc_config_t *cfg);
 void  foc_set_mode(foc_t *foc, foc_mode_t mode);
 void  foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v);
 void  foc_run(foc_t *foc);
-void  foc_voltage_ring(foc_t *foc, float target_u);     // 电压环
+void  foc_voltage_ring(foc_t *foc, float target_uq);     // 电压环
 void  foc_current_ring(foc_t *foc, float target_iq);    // 电流环
 
 #endif /* __FOC_H */

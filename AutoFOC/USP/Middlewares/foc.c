@@ -153,11 +153,11 @@ void foc_run(foc_t *foc)
 }
 
 // FOC电压环（单位：V），仅在 FOC_MODE_VOLTAGE 模式下运行
-void foc_voltage_ring(foc_t *foc, float target_u)
+void foc_voltage_ring(foc_t *foc, float target_uq)
 {
     if (foc->mode != FOC_MODE_VOLTAGE) return;
 
-    foc->target_uq = target_u;
+    foc->target_uq = target_uq;
     foc_run(foc);
 }
 
