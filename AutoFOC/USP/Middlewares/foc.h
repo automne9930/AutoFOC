@@ -28,7 +28,7 @@ typedef struct
     uint8_t  pole_pairs;     /**< 极对数 */
     int8_t   sensor_dir;     /**< 编码器极性：+1 或 -1 */
     float    v_dc;          /**< 母线电压 (V) */
-    uint32_t dt;            /**< 控制周期 (ms) */
+    float    dt;            /**< 控制周期 (s)，8 kHz = 1.0f / 8000.0f */
     float    i_lpf_alpha;   /**< d/q 电流一阶低通滤波系数 (0~1) */
 
     // 电流环PID参数
@@ -39,8 +39,9 @@ typedef struct
 // FOC结构体
 typedef struct
 {
-    foc_config_t cfg;       /**< 电机与 PID 配置参数 */
-    foc_mode_t   mode;      /**< 当前运行模式 */
+    foc_config_t     cfg;       /**< 电机与 PID 配置参数 */
+    foc_mode_t       mode;      /**< 当前运行模式 */
+    volatile uint8_t tick;      /**< 8 kHz 节拍标志位（由 ADC 中断置 1，主循环清 0） */
 
     /* 目标值 */
     float        target_uq; /**< VOLTAGE 模式目标电压 (V) */

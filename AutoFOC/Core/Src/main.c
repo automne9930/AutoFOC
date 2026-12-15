@@ -120,14 +120,17 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    HAL_Delay(foc.cfg.dt);  // 延时使用FOC的控制周期
     //==================================================================================
-    // While循环代码区域
+    // While循环代码区域（跟随 ADC 8 kHz 节拍运行）
     //==================================================================================
-    foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
-    foc_voltage_ring(&foc, 2.0f);                                             // 电压模式：给定 2.0 V
-    foc_current_ring(&foc, 0.2f);                                             // 电流模式：给定 0.2 A
-    drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
+    if (foc.tick)
+    {
+      foc.tick = 0;
+      foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
+      foc_voltage_ring(&foc, 2.0f);                                             // 电压模式：给定 2.0 V
+      foc_current_ring(&foc, 0.2f);                                             // 电流模式：给定 0.2 A
+      drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
+    }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

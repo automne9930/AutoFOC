@@ -51,6 +51,7 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
 {
     foc->cfg       = *cfg;
     foc->mode      = FOC_DISABLE;
+    foc->tick      = 0;
     foc->target_uq = 0.0f;
     foc->target_id = 0.0f;
     foc->target_iq = 0.0f;
@@ -129,12 +130,9 @@ void foc_run(foc_t *foc)
 
         // [2]电流环模式：输入foc中存储的id、iq目标值进行闭环
         case FOC_MODE_CURRENT:
-        {
-            float dt_s = (float)foc->cfg.dt * 0.001f;   // 将ms切换为s
-            foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, dt_s);
-            foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, dt_s);
+            foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, foc->cfg.dt);
+            foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, foc->cfg.dt);
             break;
-        }
 
         // [3]FOC失能模式：无输出
         case FOC_DISABLE:

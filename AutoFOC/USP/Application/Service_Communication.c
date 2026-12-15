@@ -28,5 +28,9 @@ void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef *hadc)
     if (hadc == ina199.hadc_u)
     {
         ina199_adc_cplt_handler(&ina199);
+        if (ina199_is_calibrated(&ina199))
+        {
+            foc.tick = 1;   // ADC触发的频率为8KHz，令此频率为FOC运行频率
+        }
     }
 }
