@@ -19,7 +19,7 @@ foc_t  foc;         // FOC 运行时结构体
 vofa_t vofa;        // VOFA+ JustFloat 串口调试器
 
 // 电机与 FOC 参数------------------------------------------------------------
-const foc_config_t foc_cfg = {
+foc_config_t foc_cfg = {
     // 电机参数
     .zero_angle_rad  = 3.73025799f,      // 指向 U 相时的磁编码器机械角度 (rad)
     .pole_pairs      = 7,                // 电机极对数
@@ -39,14 +39,14 @@ const foc_config_t foc_cfg = {
     .max_current = 1.5f,                 // 最大限幅电流(A)
 
     // 速度环参数（输出目标 iq）
-    .spd_kp = 0.02f,
-    .spd_ki = 0.2f,
+    .spd_kp = 0.025f,
+    .spd_ki = 0.01f,
     .spd_kd = 0.0f,
     .max_speed = 60.0f,                  // 最大限幅角速度(rad/s)
-    // 位置环参数（输出目标 speed, 经过速度环之后输出目标 iq）
-    .pos_kp = 10.0f,
+    // 位置环参数（输出目标 iq）
+    .pos_kp = 2.0f,
     .pos_ki = 0.0f,
-    .pos_kd = 0.0f,
+    .pos_kd = 0.015f,
 };
 
 // 调试数据-------------------------------------------------------------------

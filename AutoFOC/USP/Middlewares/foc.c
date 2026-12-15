@@ -9,8 +9,9 @@
 #define FOC_INV_SQRT3    0.57735026919f  // 1 / sqrt(3) 
 #define FOC_PI           3.14159265359f
 #define FOC_TWO_PI       6.28318530718f
-#define FOC_RADS_TO_RPM  9.54929658551f  // rad/s → rpm的转换系数
-#define FOC_LPF_ALPHA    0.8f            // 一阶低通滤波系数 
+#define FOC_RADS_TO_RPM    9.54929658551f  // rad/s → rpm的转换系数
+#define FOC_I_LPF_ALPHA    0.8f            // d/q 电流一阶低通滤波系数 
+#define FOC_SPD_LPF_ALPHA  0.1f            // 差分测速一阶低通滤波系数 【速度滤波要猛一些才行】
 
 /* 内部函数 ------------------------------------------------------------------*/
 // 一阶低通滤波器
@@ -113,9 +114,10 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     pid_init(&foc->pid_id, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
     pid_init(&foc->pid_iq, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
 
-    // 速度环输出目标 iq（限幅 ±max_current），位置环输出目标 speed（限幅 ±max_speed）
+    // 速度环与位置环均直接输出目标 iq（限幅 ±max_current）
+    // 位置环微分项采用外部速度微分先行 (-pos_kd * speed_rad) 为了避免重复， pid_pos 内部 kd 置 0
     pid_init(&foc->pid_speed, cfg->spd_kp, cfg->spd_ki, cfg->spd_kd, -cfg->max_current, cfg->max_current);
-    pid_init(&foc->pid_pos,   cfg->pos_kp, cfg->pos_ki, cfg->pos_kd, -cfg->max_speed,   cfg->max_speed);
+    pid_init(&foc->pid_pos,   cfg->pos_kp, cfg->pos_ki, 0.0f,        -cfg->max_current, cfg->max_current);
 }
 
 // 切换 FOC 模式（清空三环 PID 历史积分，防止切换瞬间突跳）
@@ -168,7 +170,7 @@ void foc_update(foc_t *foc, float mech_angle_rad, float multi_angle_rad, float i
         // 换算角速度 (rad/s) 与 RPM，并乘以 sensor_dir 保持正方向与 +iq 一致
         float dt_spd   = foc->cfg.dt * (float)psc;
         float raw_spd  = (float)foc->cfg.sensor_dir * diff / dt_spd;
-        foc->speed_rad = lpf(raw_spd, foc->speed_rad, FOC_LPF_ALPHA);
+        foc->speed_rad = lpf(raw_spd, foc->speed_rad, FOC_SPD_LPF_ALPHA);
         foc->speed_rpm = foc->speed_rad * FOC_RADS_TO_RPM;
     }
 }
@@ -188,8 +190,8 @@ void foc_run(foc_t *foc)
     park(foc->i_alpha, foc->i_beta, sin_e, cos_e, &id_raw, &iq_raw);
 
     // 【对电流进行LPF一阶低通滤波】
-    foc->i_d    = lpf(id_raw, foc->i_d, FOC_LPF_ALPHA);
-    foc->i_q    = lpf(iq_raw, foc->i_q, FOC_LPF_ALPHA);
+    foc->i_d    = lpf(id_raw, foc->i_d, FOC_I_LPF_ALPHA);
+    foc->i_q    = lpf(iq_raw, foc->i_q, FOC_I_LPF_ALPHA);
     foc->torque = foc->cfg.kt * foc->i_q;       // 估算当前力矩(N·m)
 
     // 3. 按当前模式计算旋转坐标系电压 (u_d, u_q)
@@ -279,21 +281,29 @@ void foc_speed_ring(foc_t *foc, float target_speed)
 }
 
 // FOC位置环（单位：rad，相对零点的多圈角度），仅在 FOC_MODE_POSITION 模式下运行
-// 按 outer_prescaler 独立分频计算位置 PID -> 速度 PID 输出目标 iq -> 送入内环电流闭环
+// 位置-电流双环（微分先行）：iq = P + I - pos_kd * speed_rad，直接送入电流内环
 void foc_position_ring(foc_t *foc, float target_pos)
 {
     if (foc->mode != FOC_MODE_POSITION) return;     // 非位置模式下不运行该函数
     foc->target_pos = target_pos;
 
+    // 保护措施（若直接在debug端修改pid_pos.kd）
+    if (foc->pid_pos.kd != 0)
+    {
+        foc->cfg.pos_kd = foc->pid_pos.kd;
+        foc->pid_pos.kd = 0.0f;
+    }
+
     uint16_t psc = (foc->cfg.outer_prescaler > 0) ? foc->cfg.outer_prescaler : 1;
     foc->outer_cnt++;
     if (foc->outer_cnt >= psc)
     {
-        foc->outer_cnt    = 0;
-        float dt_outer    = foc->cfg.dt * (float)psc;
-        foc->target_speed = pid_calc(&foc->pid_pos, foc->target_pos, foc->pos_rad, dt_outer);
-        foc->target_id    = 0.0f;
-        foc->target_iq    = pid_calc(&foc->pid_speed, foc->target_speed, foc->speed_rad, dt_outer);
+        foc->outer_cnt = 0;
+        float dt_outer = foc->cfg.dt * (float)psc;
+        float iq_pi    = pid_calc(&foc->pid_pos, foc->target_pos, foc->pos_rad, dt_outer);
+        float iq_ref   = iq_pi - foc->cfg.pos_kd * foc->speed_rad;
+        foc->target_id = 0.0f;
+        foc->target_iq = clip(iq_ref, -foc->cfg.max_current, foc->cfg.max_current);
     }
     foc_run(foc);
 }

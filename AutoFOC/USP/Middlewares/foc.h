@@ -19,7 +19,7 @@ typedef enum
     FOC_MODE_CURRENT = 2,  // 电流闭环：给定 target_id / target_iq (A)
     FOC_MODE_TORQUE  = 3,  // 力矩闭环：给定 target_torque (N·m)，内部换算为 target_iq
     FOC_MODE_SPEED   = 4,  // 速度闭环：速度-电流双环串级，给定 target_speed (rad/s)
-    FOC_MODE_POSITION = 5, // 位置闭环：位置-速度-电流三环串级，给定 target_pos (rad)
+    FOC_MODE_POSITION = 5, // 位置闭环：位置-电流双环（MIT 阻抗式），给定 target_pos (rad)
 } foc_mode_t;
 
 // FOC静态参数
@@ -42,7 +42,8 @@ typedef struct
     float    spd_kp, spd_ki, spd_kd;
     float    max_speed;      /**< 位置/速度环最大允许角速度上限 (rad/s) */
 
-    // 位置环PID参数（输出目标 speed，单位 rad/s）
+    // 位置环PID参数（直接输出目标 iq，单位 A）
+    // 需要注意的是，位置环pid单独在foc逻辑中使用微分先行，以避免二次微分带来的问题，因此不要单独在debug中修改pid.pos.kd（虽然也写了保护措施）
     float    pos_kp, pos_ki, pos_kd;
 } foc_config_t;
 

@@ -25,7 +25,7 @@ extern mt6701_t           mt6701;        // 磁编码器
 extern drv8313_t          drv8313;       // UVW三相电流占空比输出
 extern ina199_t           ina199;        // 三相电流采样
 extern foc_t              foc;           // FOC 运行时结构体
-extern const foc_config_t foc_cfg;       // FOC 静态配置参数
+extern foc_config_t       foc_cfg;       // FOC 配置参数
 extern vofa_t             vofa;          // VOFA+ JustFloat 调试器
 extern float              debug_target;  // 调试用变量
 
