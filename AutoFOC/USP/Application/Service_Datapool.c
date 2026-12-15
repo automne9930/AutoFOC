@@ -23,19 +23,30 @@ const foc_config_t foc_cfg = {
     // 电机参数
     .zero_angle_rad  = 3.73025799f,      // 指向 U 相时的磁编码器机械角度 (rad)
     .pole_pairs      = 7,                // 电机极对数
-    .kt = 0.027f,                        // 转矩常数 (N·m/A)
+    .kt              = 0.027f,           // 转矩常数 (N·m/A)
     .sensor_dir      = 1,                // 编码器极性：+1 或 -1
     .v_dc            = 12.0f,            // 母线直流电压 (V)
 
     // FOC参数
     .dt              = 1.0f / 8000.0f,   // 8 kHz 控制周期 (s)
-    .speed_div       = 8,                // FOC差分测速的分频数
+    .speed_prescaler = 8,                // 角度差分测速分频数
+    .outer_prescaler = 8,                // 外环（速度/位置）控制分频数
 
-    // d-q电流环参数
+    // d-q电流环参数（8 kHz）
     .i_kp = 4.0f,
-    .i_ki = 550.0f, 
-    .i_kd = 0.0f,  
+    .i_ki = 550.0f,
+    .i_kd = 0.0f,
     .max_current = 1.5f,                 // 最大限幅电流(A)
+
+    // 速度环参数（输出目标 iq）
+    .spd_kp = 0.02f,
+    .spd_ki = 0.2f,
+    .spd_kd = 0.0f,
+    .max_speed = 60.0f,                  // 最大限幅角速度(rad/s)
+    // 位置环参数（输出目标 speed, 经过速度环之后输出目标 iq）
+    .pos_kp = 10.0f,
+    .pos_ki = 0.0f,
+    .pos_kd = 0.0f,
 };
 
 // 调试数据-------------------------------------------------------------------

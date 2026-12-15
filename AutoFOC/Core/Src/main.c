@@ -132,22 +132,24 @@ int main(void)
     if (foc.tick)
     {
       foc.tick = 0;
-      foc_update(&foc, mt6701_get_angle_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
+      foc_update(&foc, mt6701_get_angle_rad(&mt6701), mt6701_get_multi_turn_rad(&mt6701), ina199.i_u, ina199.i_v);  // 更新FOC数据
       foc_voltage_ring(&foc, debug_target);                                     // 电压模式
       foc_current_ring(&foc, 0.0f, debug_target);                               // 电流模式
       foc_torque_ring(&foc, debug_target);                                      // 力矩模式
+      foc_speed_ring(&foc, debug_target);                                       // 速度模式
+      foc_position_ring(&foc, debug_target);                                    // 位置模式
       drv8313_set_duty(&drv8313, foc.svpwm.d_u, foc.svpwm.d_v, foc.svpwm.d_w);  // 电流驱动芯片输出占空比
     }
 
     // VOFA打印串口数据（每 5 ms 非阻塞 DMA 发送一次）
-    vofa_set_ch(&vofa, 0, debug_target);      // I0: Debug目标值
-    vofa_set_ch(&vofa, 1, foc.i_q);           // I1: 实测 q 轴电流 (A)
-    vofa_set_ch(&vofa, 2, foc.i_d);           // I2: 实测 d 轴电流 (A)
-    vofa_set_ch(&vofa, 3, foc.u_q);           // I3: q 轴输出电压 (V)
-    vofa_set_ch(&vofa, 4, ina199.i_u);        // I4: U 相相电流 (A)
-    vofa_set_ch(&vofa, 5, ina199.i_v);        // I5: V 相相电流 (A)
-    vofa_set_ch(&vofa, 6, ina199.i_w);        // I6: W 相相电流 (A)
-    vofa_set_ch(&vofa, 7, foc.torque);        // I7: 电机力矩 
+    vofa_set_ch(&vofa, 0, debug_target);     
+    vofa_set_ch(&vofa, 1, foc.i_q);     
+    vofa_set_ch(&vofa, 2, foc.speed_rad);    
+    vofa_set_ch(&vofa, 3, foc.pos_rad);         
+    vofa_set_ch(&vofa, 4, 0.0f);        
+    vofa_set_ch(&vofa, 5, 0.0f);       
+    vofa_set_ch(&vofa, 6, 0.0f);        
+    vofa_set_ch(&vofa, 7, foc.torque);      
     vofa_task(&vofa);
 
     /* USER CODE END WHILE */

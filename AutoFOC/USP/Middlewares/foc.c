@@ -61,6 +61,7 @@ float mech2elec(const foc_t *foc, float mech_angle_rad)
 // 初始化 FOC
 void foc_init(foc_t *foc, const foc_config_t *cfg)
 {
+    // 目标参数
     foc->cfg       = *cfg;
     foc->mode      = FOC_DISABLE;
     foc->tick      = 0;
@@ -68,28 +69,39 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     foc->target_id     = 0.0f;
     foc->target_iq     = 0.0f;
     foc->target_torque = 0.0f;
+    foc->target_speed  = 0.0f;
+    foc->target_pos    = 0.0f;
 
-    foc->mech_angle = 0.0f;
-    foc->i_u        = 0.0f;
-    foc->i_v        = 0.0f;
+    // 传感器参数
+    foc->mech_angle    = 0.0f;
+    foc->multi_angle   = 0.0f;
+    foc->i_u           = 0.0f;
+    foc->i_v           = 0.0f;
 
-    foc->theta_e   = 0.0f;
-    foc->torque    = 0.0f;
-    foc->i_alpha   = 0.0f;
-    foc->i_beta    = 0.0f;
-    foc->i_d       = 0.0f;
-    foc->i_q       = 0.0f;
-    foc->u_d       = 0.0f;
-    foc->u_q       = 0.0f;
-    foc->u_alpha   = 0.0f;
-    foc->u_beta    = 0.0f;
+    // 过程变量
+    foc->theta_e       = 0.0f;
+    foc->pos_rad       = 0.0f;
+    foc->torque        = 0.0f;
+    foc->i_alpha       = 0.0f;
+    foc->i_beta        = 0.0f;
+    foc->i_d           = 0.0f;
+    foc->i_q           = 0.0f;
+    foc->u_d           = 0.0f;
+    foc->u_q           = 0.0f;
+    foc->u_alpha       = 0.0f;
+    foc->u_beta        = 0.0f;
 
-    foc->speed_rad = 0.0f;
-    foc->speed_rpm = 0.0f;
+    // FOC速度差分
+    foc->speed_rad       = 0.0f;
+    foc->speed_rpm       = 0.0f;
     foc->last_mech_angle = 0.0f;
-    foc->speed_div_cnt   = 0;
+    foc->speed_cnt       = 0;
     foc->speed_inited    = 0;
 
+    // 外环分频
+    foc->outer_cnt       = 0;
+
+    // SVPWM相关
     foc->svpwm.v_dc   = cfg->v_dc;
     foc->svpwm.d_u    = 0.0f;
     foc->svpwm.d_v    = 0.0f;
@@ -100,44 +112,52 @@ void foc_init(foc_t *foc, const foc_config_t *cfg)
     float u_max = cfg->v_dc * FOC_INV_SQRT3;
     pid_init(&foc->pid_id, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
     pid_init(&foc->pid_iq, cfg->i_kp, cfg->i_ki, cfg->i_kd, -u_max, u_max);
+
+    // 速度环输出目标 iq（限幅 ±max_current），位置环输出目标 speed（限幅 ±max_speed）
+    pid_init(&foc->pid_speed, cfg->spd_kp, cfg->spd_ki, cfg->spd_kd, -cfg->max_current, cfg->max_current);
+    pid_init(&foc->pid_pos,   cfg->pos_kp, cfg->pos_ki, cfg->pos_kd, -cfg->max_speed,   cfg->max_speed);
 }
 
-// 切换 FOC 模式（清空 PID 历史积分，防止切换瞬间突跳）
+// 切换 FOC 模式（清空三环 PID 历史积分，防止切换瞬间突跳）
 void foc_set_mode(foc_t *foc, foc_mode_t mode)
 {
     if (foc->mode != mode)
     {
         pid_reset(&foc->pid_id);
         pid_reset(&foc->pid_iq);
+        pid_reset(&foc->pid_speed);
+        pid_reset(&foc->pid_pos);
+        foc->outer_cnt = 0;
         foc->mode = mode;
     }
 }
 
-// 更新传感器输入数据（机械角度与 U/V 相电流），并按分频周期执行角度差分测速
-void foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v)
+// 更新传感器输入数据（单圈/多圈机械角度与 U/V 相电流），并按分频周期执行角度差分测速
+void foc_update(foc_t *foc, float mech_angle_rad, float multi_angle_rad, float i_u, float i_v)
 {
     // 更新传感器数据
-    foc->mech_angle = mech_angle_rad;
-    foc->i_u        = i_u;
-    foc->i_v        = i_v;
+    foc->mech_angle  = mech_angle_rad;
+    foc->multi_angle = multi_angle_rad;
+    foc->pos_rad     = (float)foc->cfg.sensor_dir * (multi_angle_rad - foc->cfg.zero_angle_rad);
+    foc->i_u         = i_u;
+    foc->i_v         = i_v;
 
     // 通过角度差分测量电机角速度
     if (!foc->speed_inited)     // 首次上电只记录初始角度，避免产生首帧速度尖峰
     {
         foc->last_mech_angle = mech_angle_rad;
-        foc->speed_div_cnt   = 0;
+        foc->speed_cnt       = 0;
         foc->speed_inited    = 1;
         return;
     }
-    // 默认分频数为1
-    uint16_t div = 1;
-    if (foc->cfg.speed_div > 0) div = foc->cfg.speed_div;   
+    // 默认分频数为 1
+    uint16_t psc = (foc->cfg.speed_prescaler > 0) ? foc->cfg.speed_prescaler : 1;
 
-    // 分频测速
-    foc->speed_div_cnt++;
-    if (foc->speed_div_cnt >= div)
+    // 传感器分频测速（如 8 kHz / 8 = 1 kHz）
+    foc->speed_cnt++;
+    if (foc->speed_cnt >= psc)
     {
-        foc->speed_div_cnt = 0;
+        foc->speed_cnt = 0;
 
         // 角度差分并处理 0 / 2π 跨零点跳变
         float diff = mech_angle_rad - foc->last_mech_angle;
@@ -146,8 +166,8 @@ void foc_update(foc_t *foc, float mech_angle_rad, float i_u, float i_v)
         foc->last_mech_angle = mech_angle_rad;
 
         // 换算角速度 (rad/s) 与 RPM，并乘以 sensor_dir 保持正方向与 +iq 一致
-        float dt_spd  = foc->cfg.dt * (float)div;
-        float raw_spd = (float)foc->cfg.sensor_dir * diff / dt_spd;
+        float dt_spd   = foc->cfg.dt * (float)psc;
+        float raw_spd  = (float)foc->cfg.sensor_dir * diff / dt_spd;
         foc->speed_rad = lpf(raw_spd, foc->speed_rad, FOC_LPF_ALPHA);
         foc->speed_rpm = foc->speed_rad * FOC_RADS_TO_RPM;
     }
@@ -181,9 +201,11 @@ void foc_run(foc_t *foc)
             foc->u_q = foc->target_uq;
             break;
 
-        // [2]闭环模式：输入foc中存储的id、iq目标值进行闭环
+        // [2]闭环模式（电流 / 力矩 / 速度 / 位置）：内环统一执行 8 kHz d/q 电流闭环
         case FOC_MODE_CURRENT:
         case FOC_MODE_TORQUE:
+        case FOC_MODE_SPEED:
+        case FOC_MODE_POSITION:
             foc->u_d = pid_calc(&foc->pid_id, foc->target_id, foc->i_d, foc->cfg.dt);
             foc->u_q = pid_calc(&foc->pid_iq, foc->target_iq, foc->i_q, foc->cfg.dt);
             break;
@@ -236,4 +258,44 @@ void foc_torque_ring(foc_t *foc, float target_torque)
     foc->target_iq     = clip(iq_ref, -foc->cfg.max_current, foc->cfg.max_current);
     foc_run(foc);
 }
+
+// FOC速度环（单位：rad/s），仅在 FOC_MODE_SPEED 模式下运行
+// 按 outer_prescaler 独立分频计算速度 PID 输出目标 iq -> 送入内环电流闭环
+void foc_speed_ring(foc_t *foc, float target_speed)
+{
+    if (foc->mode != FOC_MODE_SPEED) return;        // 非速度模式下不运行该函数
+    foc->target_speed = clip(target_speed, -foc->cfg.max_speed, foc->cfg.max_speed);
+
+    uint16_t psc = (foc->cfg.outer_prescaler > 0) ? foc->cfg.outer_prescaler : 1;
+    foc->outer_cnt++;
+    if (foc->outer_cnt >= psc)
+    {
+        foc->outer_cnt = 0;
+        float dt_outer = foc->cfg.dt * (float)psc;
+        foc->target_id = 0.0f;
+        foc->target_iq = pid_calc(&foc->pid_speed, foc->target_speed, foc->speed_rad, dt_outer);
+    }
+    foc_run(foc);
+}
+
+// FOC位置环（单位：rad，相对零点的多圈角度），仅在 FOC_MODE_POSITION 模式下运行
+// 按 outer_prescaler 独立分频计算位置 PID -> 速度 PID 输出目标 iq -> 送入内环电流闭环
+void foc_position_ring(foc_t *foc, float target_pos)
+{
+    if (foc->mode != FOC_MODE_POSITION) return;     // 非位置模式下不运行该函数
+    foc->target_pos = target_pos;
+
+    uint16_t psc = (foc->cfg.outer_prescaler > 0) ? foc->cfg.outer_prescaler : 1;
+    foc->outer_cnt++;
+    if (foc->outer_cnt >= psc)
+    {
+        foc->outer_cnt    = 0;
+        float dt_outer    = foc->cfg.dt * (float)psc;
+        foc->target_speed = pid_calc(&foc->pid_pos, foc->target_pos, foc->pos_rad, dt_outer);
+        foc->target_id    = 0.0f;
+        foc->target_iq    = pid_calc(&foc->pid_speed, foc->target_speed, foc->speed_rad, dt_outer);
+    }
+    foc_run(foc);
+}
+
 
